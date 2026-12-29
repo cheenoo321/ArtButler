@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const source=fs.readFileSync('parts.js','utf8'),start=source.indexOf('const toolModes='),end=source.indexOf("for(const id of ['smooth'",start);
+const els=new Map(),$=id=>{if(!els.has(id))els.set(id,{active:false,classList:{toggle(k,b){els.get(id).active=b}},setAttribute(k,v){this[k]=v}});return els.get(id)};
+const context={$,mode:'navigate',lastTraceTap:null,controls(){},draw(){}};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+const run=s=>vm.runInContext(s,context);
+run("setMode('traceMerge')");assert.equal($('traceMerge').active,true);
+run("toggleMode('traceAdd')");assert.equal($('traceMerge').active,false);assert.equal($('traceAdd').active,true);
+run("toggleMode('traceAdd')");assert.equal(context.mode,'idle');assert.equal([...els.values()].filter(e=>e.active).length,0);
+run("toggleMode('paintMask');toggleMode('traceErase')");assert.equal($('paintMask').active,false);assert.equal($('traceErase').active,true);assert.equal($('traceErase')['aria-pressed'],'true');
+console.log('Pass: exclusive pink tool toggles, off state, cross-tool deactivation and aria state');

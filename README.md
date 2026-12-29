@@ -1,3 +1,24 @@
+# Art Butler 0.1.10.1 — Direct divider and merge gestures
+
+- **Edit curves:** tap a visible boundary to insert an exact Bézier anchor, drag anchors/handles, double-tap an anchor to delete it. Shared junctions and minimum point counts are protected.
+- **Divider pencil:** tap to add points, double-tap an existing point to remove it, or draw a freehand line from one boundary to another. The stroke automatically finds its target region and creates a smooth editable dividing curve; no part selection or Apply button. It stays active for the next cut.
+- **Point eraser:** rub over anchors to remove them. The radius is in screen pixels.
+- **Merge parts:** tap to activate, scrub across the desired highlighted regions, lift the Pencil to join them. Each scrub is one undo action. The tool stays active until tapped again or another tool is selected. Select parts is retained for extraction and unmerge, not required for cut or merge.
+- Tool modes are mutually exclusive, pink only when active, and tap again to turn off. Fingers still navigate (including two-finger tap undo); Pencil/mouse edit.
+- Freehand cut processes one valid crossing per stroke, choosing the longest valid region crossing, with both ends attached to the same outer ring. It can split previously merged regions, but dissolves their internal boundaries in the resulting graph; Undo restores them, not Unmerge. Self-crossing strokes, cuts through holes and strokes without two suitable attachments are rejected without modifying the trace. Smooth curves are validated against the part and fall back to less smoothing if necessary.
+- Full-resolution source previews and existing edge tools retained. No changes to Color Studio functionality.
+
+## Future Color Studio vector workflow
+Color using normal bucket/gradient tools first, then show/edit the vector boundaries to correct the existing colors without refilling. Keep source color assignments and regenerate masks automatically after changes. Aim for live affected-region preview while dragging; if performance suffers, update the full-resolution output on release or Apply. This is planned, not implemented here.
+
+## Install/update
+Replace the existing app files in the same repository, preserving .git. Commit/push as usual. Refresh after GitHub Pages deployment; the top bar should show 0.1.10.1. Parts Studio remains session-only: export before closing.
+
+## Validation
+Node tests cover geometry, exact insertion, protected erasing, freehand divider and merge gestures, one history entry per operation, merged-region splitting and previous edge regressions. Physical iPad/browser gesture and performance testing remain pending (local Chromium binary unavailable).
+
+---
+
 # Art Butler 0.1.10 — Point tools and new dividing curves
 
 ## What's new
