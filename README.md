@@ -1,3 +1,27 @@
+# Art Butler 0.1.9 — Smart Parts
+
+The new tracing mode proposes **likely part boundaries**, not every line in the drawing. It uses local dark-line ridges, gap closure, major connected regions and size-based detail suppression. It does not semantically understand anatomy, hair or objects. All tracing runs on-device.
+
+## Workflow
+1. Open Parts Studio and import the original finished art. Prefer transparent PNG; border-connected near-white background is optionally excluded on opaque images. Optionally import a matching lineart reference.
+2. Tap **Suggest part boundaries**. Each candidate is highlighted in a translucent color. Lines are shared cubic Bézier curves, not redrawn onto the illustration.
+3. **Select parts** lets you tap one or several candidates. **Merge selected** gives them one mask; **Unmerge** restores original regions. Merge removes the boundary from the displayed graph, without destroying the underlying geometry.
+4. **Edit curves**: tap a boundary, tap/drag a point to move it, drag the white control handles, insert a point using Add point then tap the selected curve, or delete points. Corner / Smooth point changes handles. Junction endpoints are shared and cannot be deleted. Undo/redo supports tracing and edits.
+5. **Extract selected parts** or **Extract all suggested parts** creates separate transparent layers using full-canvas Bézier clips. The source remains intact, but is unchecked for batch export. Select an extracted layer, refine its edges, then export all checked parts as full-size PNGs.
+6. For a new cut not proposed by the tracer, use the existing manual Cut path. Adding a new dividing seam to the shared region graph is not implemented yet.
+
+### Settings
+Higher Ink contrast = fewer faint lines. Higher Minimum part % = fewer small detail regions (small disconnected silhouettes remain separately selectable). Close gaps and Curve simplification affect detection and curve precision. These are analysis-space settings, not original-pixel widths. Adjust and run Suggest again; this replaces prior edits. The default is deliberately conservative (32 contrast, 1.5% minimum).
+The tracing analysis uses up to 1600 pixels on the long side; the editable vectors use original canvas coordinates and the exported PNGs retain original resolution. Very thin features may need manual correction. The original pixels are used in extraction; no hidden/occluded art is synthesized. The workspace remains session-only. Layer creation itself is not undoable.
+
+## Update
+Extract the ZIP and replace all app files inside your **existing Art Butler GitHub repository**, including the engine folder and trace-ui.js. Do not replace or remove .git. Commit and push. Once GitHub Pages deploys, refresh/reopen Safari. The top bar should show 0.1.9. Color Studio behavior remains unchanged; editable vector coloring boundaries are planned, not yet integrated.
+
+## Validation
+JS syntax, edge regression tests, synthetic smart segmentation and random boundary topology, Canvas Path2D masks/merging and full-size coordinate mapping tested. A user-provided 4079×4492 transparent sample was analyzed at reduced resolution; conservative settings grouped the two main disconnected shapes and kept one detached fragment. Full UI interaction on physical iPad/Safari remains untested. Tests/trace-ui.test.js optionally uses @napi-rs/canvas for Node validation; the web app requires no dependencies.
+
+---
+
 # Art Butler 0.1.8 — formerly Base Color Studio
 
 An iPad-first, local/offline-friendly assistant for coloring and rigging preparation. This starts the Parts Studio development roadmap; it does not yet automatically trace lineart.
@@ -19,8 +43,8 @@ An iPad-first, local/offline-friendly assistant for coloring and rigging prepara
 4. Use Export selected or Export all. Original art isn't changed.
 5. To cut from a finished image, use Cut path, set at least three points, and Extract part. For hidden areas beneath overlaps, continue drawing them manually; extraction cannot recover those pixels.
 
-## Still to come
-Automatic editable Bézier trace of all detected lineart including details, automatic highlighted regions and merge/split, vector boundaries integrated into coloring, editable Parts project save, batch presets and performance tuning. Automatic cut detection from a flattened illustration is not implemented yet. The current edge tools do not automatically infer which edges were newly cut; use painted marks to choose.
+## 0.1.8 roadmap (historical)
+The current edge tools do not automatically infer which edges were newly cut; use painted marks to choose.
 
 ## Install/update
 Extract the ZIP; copy **all** files and the engine folder into the same existing GitHub Pages repository root, replacing previous files. Keep the repository itself and its .git folder. Commit and push; after Pages finishes deploying, relaunch/refresh Safari or the home-screen app. The app should display Art Butler 0.1.8. If the old version remains, close all its windows and reopen after refreshing the hosted URL. Old palette keys and .bcs format retain backwards compatibility.
