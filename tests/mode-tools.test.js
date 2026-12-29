@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const source=fs.readFileSync('parts.js','utf8'),start=source.indexOf('const toolModes='),end=source.indexOf("for(const id of ['smooth'",start);
 const els=new Map(),$=id=>{if(!els.has(id))els.set(id,{active:false,classList:{toggle(k,b){els.get(id).active=b}},setAttribute(k,v){this[k]=v}});return els.get(id)};
-const context={$,mode:'navigate',lastTraceTap:null,controls(){},draw(){}};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+const context={$,mode:'navigate',lastTraceTap:null,penAnchor:null,controls(){},draw(){}};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
 const run=s=>vm.runInContext(s,context);
 run("setMode('traceMerge')");assert.equal($('traceMerge').active,true);
 run("toggleMode('traceAdd')");assert.equal($('traceMerge').active,false);assert.equal($('traceAdd').active,true);

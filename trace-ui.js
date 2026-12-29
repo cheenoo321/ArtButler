@@ -1,6 +1,6 @@
 // Shared editable Bézier boundaries for proposed parts.
-let traceSelected=new Set(),tracePath=-1,traceNode=-1,traceCache=null,lastTraceTap=null,traceHitContext=null;
-function traceReset(){lastTraceTap=null;traceSelected.clear();tracePath=traceNode=-1;traceCache=null}
+let traceSelected=new Set(),tracePath=-1,traceNode=-1,traceCache=null,lastTraceTap=null,traceHitContext=null,penAnchor=null;
+function traceReset(){penAnchor=null;lastTraceTap=null;traceSelected.clear();tracePath=traceNode=-1;traceCache=null}
 function traceGroup(id){return active?.trace?.regions.find(r=>r.id===id)?.group??id}
 function appendTracePath(c,p,reverse=false,first=true){
  const ns=reverse?[...p.nodes].reverse():p.nodes, n=ns.length;
@@ -21,8 +21,14 @@ function drawTrace(c){
  const opacity=+$('traceOpacity').value/100,mergePreview=mode==='traceMerge'&&drag?.kind==='traceMerge'?drag.groups:null;
  for(const [id,p] of traceShapes()){c.fillStyle='hsla('+(((mergePreview?.has(id)?mergePreview.values().next().value:id)*137.508)%360)+',78%,62%,'+((traceSelected.has(id)||mergePreview?.has(id))?Math.min(.8,opacity+.24):opacity)+')';c.fill(p,'nonzero');}
  c.lineWidth=1.5/z;c.strokeStyle='#f8a8d5';
- for(let i=0;i<g.paths.length;i++){const p=g.paths[i];if(!traceVisible(p))continue;c.beginPath();appendTracePath(c,p);c.strokeStyle=i===tracePath&&mode==='traceEdit'?'#fff':'#fa9dce';c.lineWidth=(i===tracePath&&mode==='traceEdit'?2.5:1.2)/z;c.stroke()}
- if(mode==='traceAdd'&&drag?.kind==='tracePencil'&&drag.moved){const pts=drag.points;c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))c.lineTo(p.x,p.y);c.strokeStyle='#fff';c.lineWidth=2/z;c.stroke()}
+ for(let i=0;i<g.paths.length;i++){const p=g.paths[i];if(!traceVisible(p))continue;c.beginPath();appendTracePath(c,p);c.strokeStyle=i===tracePath&&mode==='traceEdit'?'#fff':p.open?'#ffe0f0':'#fa9dce';c.lineWidth=(i===tracePath&&mode==='traceEdit'?2.5:1.2)/z;c.stroke()}
+ if(mode==='traceAdd'){
+  const d=drag?.kind==='tracePen'?drag:null;
+  if(d){const a=penAnchor,b=d.anchor,h=d.handle;if(a){c.beginPath();c.moveTo(a.x,a.y);c.bezierCurveTo(a.x+a.ox,a.y+a.oy,b.x-h.x,b.y-h.y,b.x,b.y);c.strokeStyle='#fff';c.lineWidth=2/z;c.stroke()}
+   c.beginPath();c.moveTo(b.x-h.x,b.y-h.y);c.lineTo(b.x+h.x,b.y+h.y);c.strokeStyle='#fff';c.lineWidth=1/z;c.stroke();for(const p of [{x:b.x-h.x,y:b.y-h.y},{x:b.x+h.x,y:b.y+h.y}]){c.beginPath();c.arc(p.x,p.y,3/z,0,Math.PI*2);c.fillStyle='#fff';c.fill()}
+  }
+  const a=d?.anchor||penAnchor;if(a){c.beginPath();c.arc(a.x,a.y,6/z,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.strokeStyle='#df71b0';c.stroke()}
+ }
  if(!['traceEdit','traceAdd','traceErase'].includes(mode))return;
  for(let k=0;k<g.paths.length;k++){const p=g.paths[k];if(!traceVisible(p)||mode==='traceEdit'&&k===tracePath)continue;for(const a of p.nodes){c.beginPath();c.arc(a.x,a.y,3/z,0,Math.PI*2);c.fillStyle='#ffafd7';c.fill();c.strokeStyle='#45313c';c.lineWidth=1/z;c.stroke()}}
  if(mode!=='traceEdit')return;
@@ -38,13 +44,13 @@ function traceControls(){
  $('traceExtractAll').disabled=busy||!g?.regions.length;
  $('traceUnmerge').disabled=busy||!g?.regions.some(r=>r.group!=null&&traceSelected.has(r.group));
  $('traceEraserSizeLabel').hidden=mode!=='traceErase';
- $('traceToolHint').textContent=({traceAdd:'Tap a boundary to add a point; draw across a part to divide it.',traceErase:'Scrub over points to erase them. Shared junctions stay protected.',traceMerge:'Scrub across the parts to join. Lift to merge.',traceEdit:'Tap a curve to add a point, drag points or handles, double-tap a point to delete.',traceSelect:'Tap parts for extraction or unmerge.'})[mode]||'';
+ $('traceToolHint').textContent=({traceAdd:penAnchor?'Tap the next anchor, or drag to create handles. Finish line to start another.':'Tap a starting point. Tap or drag to add the next anchor.',traceErase:'Scrub over points to erase them. Shared junctions stay protected.',traceMerge:'Scrub across the parts to join. Lift to merge.',traceEdit:'Tap a curve to add a point, drag points or handles, double-tap a point to delete.',traceSelect:'Tap parts for extraction or unmerge.'})[mode]||'';
  $('traceToolHint').hidden=!$('traceToolHint').textContent;
  $('traceCorner').disabled=busy||!n;$('traceSmooth').disabled=busy||!n;
- $('traceEditTools').hidden=mode!=='traceEdit';
+ $('traceEditTools').hidden=mode!=='traceEdit';if($('finishPen')){$('finishPen').hidden=mode!=='traceAdd';$('finishPen').disabled=!penAnchor||busy;}
  $('traceCount').textContent=g?traceShapes().size+' suggested parts · '+traceSelected.size+' selected':'No suggested parts yet';
 }
-function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01101');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
+function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01110');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
 async function tracePixels(file,w,h){const im=await bitmap(file),c=newCanvas(w,h);try{const k=c.getContext('2d',{willReadFrequently:true});k.drawImage(im,0,0,w,h);return k.getImageData(0,0,w,h).data}finally{im.close();c.width=c.height=1}}
 async function generateTrace(){
  if(!active||loading||exporting)return;
@@ -86,32 +92,15 @@ function traceTap(p){
  if(h){tracePath=h.k;traceNode=h.i;const time=performance.now();if(lastTraceTap?.node===h.node&&time-lastTraceTap.time<360&&Math.hypot(p.x-lastTraceTap.p.x,p.y-lastTraceTap.p.y)<12){lastTraceTap=null;if(!canDeleteTraceNode(g,g.paths[h.k],h.i)){say('Shared junctions and minimum points are protected.');return}snap();g.paths[h.k].nodes.splice(h.i,1);traceNode=-1;traceCache=null;say('Point deleted.')}else lastTraceTap={node:h.node,time,p};return}
  lastTraceTap=null;const hit=traceHit(p);if(!hit){tracePath=traceNode=-1;return}snap();tracePath=hit.k;traceNode=insertTracePoint(g,hit);traceCache=null;
 }
-function traceDivider(points){
- const c=traceContext(),samples=[points[0]],step=Math.max(.35,2/z);
- for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let j=1;j<=n;j++)samples.push(traceLerp(a,b,j/n))}
- const runs=[];let run=null;
- for(let i=0;i<samples.length;i++){const id=tracePartAt(samples[i]);if(id==null){run=null;continue}if(!run||run.id!==id){run={id,a:i,b:i};runs.push(run)}else run.b=i}
- runs.sort((a,b)=>(b.b-b.a)-(a.b-a.a));
- let error='Draw across a part from one boundary to another.';
- for(const {id,a,b} of runs){if(b-a<2)continue;try{
-  const g=dissolveTraceGroup(clone(active.trace),id),shape=cutRegionPath(g,g.regions.find(r=>r.id===id));
-  const entry=a>0?traceBoundarySample(samples[a-1],samples[a],shape,c):samples[a];
-  const exit=b<samples.length-1?traceBoundarySample(samples[b+1],samples[b],shape,c):samples[b];
-  const start=traceHit(toView(entry),-1,id,g),end=traceHit(toView(exit),-1,id,g);
-  if(!start||!end)continue;
-  const inner=samples.slice(a+1,b),simple=simplifyDivider([entry,...inner,exit],Math.max(.3,1.8/z)).slice(1,-1);
-  const result=cutGraph(g,id,start,end,simple,c,true);
-  snap();active.trace=result.graph;traceCache=null;traceSelected=new Set([id,result.nextId]);tracePath=result.seam;traceNode=-1;lastTraceTap=null;say('Part divided. Draw another divider or edit the new curve.');return true;
- }catch(err){error=err.message}}
- say(error+' No changes made.');return false;
-}
-function traceBoundarySample(out,inside,shape,c){for(let i=0;i<14;i++){const p=traceLerp(out,inside,.5);if(c.isPointInPath(shape,p.x,p.y,'nonzero'))inside=p;else out=p}return inside}
 function tracePointerDown(e,p,q){
  const g=active?.trace;if(!g)return;
  if(!$('showTrace').checked)$('showTrace').checked=true;
  if(mode==='traceSelect'){const found=tracePartAt(q);if(!$('traceMulti').checked)traceSelected.clear();if(found!=null){if(traceSelected.has(found))traceSelected.delete(found);else traceSelected.add(found)}controls();draw();return}
  if(mode==='traceMerge'){drag={id:e.pointerId,kind:'traceMerge',last:p,groups:new Set()};traceMergeSweep(p,p);draw();return}
- if(mode==='traceAdd'){drag={id:e.pointerId,kind:'tracePencil',start:p,last:p,points:[q],moved:false};return}
+ if(mode==='traceAdd'){
+ const node=traceNearestNode(p),hit=node?null:traceHit(p,-1,null,g,9),n=node?.node;
+ const a=n?{x:n.x,y:n.y}:hit?traceSplit(g.paths[hit.k].nodes[hit.i],g.paths[hit.k].nodes[(hit.i+1)%g.paths[hit.k].nodes.length],hit.t).m:q;
+ drag={id:e.pointerId,kind:'tracePen',start:p,anchor:a,handle:{x:0,y:0},contact:!!(node||hit)};draw();return}
  if(mode==='traceErase'){drag={id:e.pointerId,kind:'traceErase',last:p,saved:false};traceEraseSweep(p,p);draw();return}
  const n=g.paths[tracePath]?.nodes[traceNode];
  if(n)for(const type of ['i','o'])if(Math.hypot(n[type+'x'],n[type+'y'])*z>8&&near(p,toView({x:n.x+n[type+'x'],y:n.y+n[type+'y']}))){drag={id:e.pointerId,kind:'traceHandle',type,start:p,saved:false,offset:{x:n.x+n[type+'x']-q.x,y:n.y+n[type+'y']-q.y}};return}
@@ -123,7 +112,7 @@ function tracePointerMove(q){
  const p=toView(q);
  if(drag.kind==='traceErase'){traceEraseSweep(drag.last,p);drag.last=p;return}
  if(drag.kind==='traceMerge'){traceMergeSweep(drag.last,p);drag.last=p;return}
- if(drag.kind==='tracePencil'){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>5)drag.moved=true;if(Math.hypot(p.x-drag.last.x,p.y-drag.last.y)>2){drag.points.push(q);drag.last=p}return}
+ if(drag.kind==='tracePen'){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>3){const initial=toImage(drag.start);drag.handle={x:q.x-initial.x,y:q.y-initial.y}}else drag.handle={x:0,y:0};return}
  if(drag.kind==='traceTap')return;
  if(!drag.saved){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<3)return;snap();drag.saved=true;lastTraceTap=null}
  const g=active.trace,path=g.paths[tracePath],n=path?.nodes[traceNode];if(!n)return;
@@ -137,9 +126,21 @@ function tracePointerUp(p,q){
  const kind=drag.kind;
  if(kind==='traceMerge'){traceMergeSweep(drag.last,p);const ids=drag.groups;if(ids.size>1){snap();const group=ids.values().next().value;for(const r of active.trace.regions)if(ids.has(r.group??r.id))r.group=group;traceSelected=new Set([group]);tracePath=traceNode=-1;traceCache=null;say(ids.size+' parts merged.')}return}
  if(kind==='traceErase'){tracePointerMove(q);return}
- if(kind==='tracePencil'){tracePointerMove(q);if(drag.moved){drag.points.push(q);traceDivider(drag.points)}else traceTap(p);return}
+ if(kind==='tracePen'){
+  tracePointerMove(q);const b=drag.anchor,h=drag.handle,a=penAnchor;
+  const next={...b,ox:h.x,oy:h.y};
+  if(!a){penAnchor=next;say('Starting point placed. Tap or drag the next point.');return}
+  if(netDist(a,b)<.5){penAnchor=null;say('Line finished.');return}
+  try{const before=traceShapes().size,g=netAdd(clone(active.trace),[[{x:a.x,y:a.y},{x:a.x+a.ox,y:a.y+a.oy},{x:b.x-h.x,y:b.y-h.y},{x:b.x,y:b.y}]],traceContext());snap();active.trace=g;traceCache=null;traceSelected.clear();tracePath=traceNode=-1;penAnchor=drag.contact?null:next;const after=traceShapes().size;say(after>before?(after-before)+' new enclosed part(s).':drag.contact?'Connected to existing boundary.':'Vector added. Continue the line or finish.')}catch(err){say('Vector not added: '+err.message)}
+  return;
+ }
  if(kind==='traceTap'){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<6)traceTap(p);return}
  tracePointerMove(q);if(kind==='traceNode'&&!drag.saved)traceTap(p);
+ else if(kind==='traceNode'&&drag.saved){
+  const g=active.trace,path=g.paths[tracePath],n=path?.nodes[traceNode];if(!n)return;
+  let target=null,best=10;for(const other of g.paths){if(other===path||!traceVisible(other))continue;for(const v of other.nodes){const d=netDist(toView(n),toView(v));if(d<best){const sourceJ=traceNode===0?path.start:!path.closed&&traceNode===path.nodes.length-1?path.end:null;const vi=other.nodes.indexOf(v),targetJ=vi===0?other.start:!other.closed&&vi===other.nodes.length-1?other.end:null;if(sourceJ!=null&&sourceJ===targetJ)continue;best=d;target=v}}}
+  if(target){try{const copy=clone(g),p=copy.paths[tracePath],node=p.nodes[traceNode],junction=traceNode===0?p.start:!p.closed&&traceNode===p.nodes.length-1?p.end:null;node.x=target.x;node.y=target.y;if(junction!=null)for(const o of copy.paths){if(o.start===junction){o.nodes[0].x=target.x;o.nodes[0].y=target.y}if(!o.closed&&o.end===junction){o.nodes.at(-1).x=target.x;o.nodes.at(-1).y=target.y}}active.trace=netAdd(copy,[],traceContext(),{x:target.x,y:target.y});traceCache=null;tracePath=traceNode=-1;traceSelected.clear();say('Points joined at a shared intersection.')}catch(err){say('Could not join points: '+err.message)}}
+ }
 }
 async function traceExtract(all){
  if(!active?.trace||loading||exporting)return;
@@ -150,7 +151,7 @@ async function traceExtract(all){
  catch(err){say('Extraction stopped after '+count+' parts: '+err.message)}finally{im?.close();if(c)c.width=c.height=1;loading=false;renderList();draw()}
 }
 function initTrace(){
- $('autoTrace').onclick=generateTrace;
+ $('autoTrace').onclick=generateTrace; $('finishPen').onclick=()=>{penAnchor=null;controls();draw();say('Line finished. Open lines are kept.')};
  for(const id of ['traceEdit','traceSelect','traceAdd','traceErase','traceMerge'])$(id).onclick=()=>toggleMode(id);
  $('showTrace').onchange=draw;$('traceOpacity').oninput=draw;
  for(const id of ['traceThreshold','traceGap','traceMin','traceTolerance'])$(id).oninput=()=>$(id+'Out').textContent=$(id).value;

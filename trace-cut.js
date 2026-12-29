@@ -40,7 +40,7 @@ function dissolveTraceGroup(g,id){
  const direction=(ref,end)=>{const p=g.paths[Math.abs(ref)-1],ns=ref>0?p.nodes:[...p.nodes].reverse(),a=end?ns.at(-2):ns[0],b=end?ns.at(-1):ns[1];return [b.x-a.x,b.y-a.y]};
  const byStart=new Map();for(const ref of remaining){const key=startOf(ref);if(!byStart.has(key))byStart.set(key,[]);byStart.get(key).push(ref)}
  const rings=[];while(remaining.size){let r=remaining.values().next().value;const ring=[r],start=startOf(r);remaining.delete(r);while(endOf(r)!==start){const choices=(byStart.get(endOf(r))||[]).filter(v=>remaining.has(v));if(!choices.length)throw Error('Could not join merged boundary.');const d=direction(r,true),turn=v=>{const e=direction(v,false),t=Math.atan2(d[0]*e[1]-d[1]*e[0],d[0]*e[0]+d[1]*e[1]);return t< -3?Math.PI:t};choices.sort((a,b)=>turn(b)-turn(a));r=choices[0];remaining.delete(r);ring.push(r)}rings.push(ring)}
- const paths=[],mapping=[];for(let i=0;i<g.paths.length;i++){const p=g.paths[i];if(ids.has(p.left))p.left=id;if(ids.has(p.right))p.right=id;if(p.left===p.right)continue;paths.push(p);mapping[i+1]=paths.length}
+ const paths=[],mapping=[];for(let i=0;i<g.paths.length;i++){const p=g.paths[i];if(ids.has(p.left))p.left=id;if(ids.has(p.right))p.right=id;if(p.left===p.right&&!p.open)continue;paths.push(p);mapping[i+1]=paths.length}
  const region={id,rings,area:members.reduce((a,r)=>a+(r.area||0),0)};
  g.regions=g.regions.filter(r=>!ids.has(r.id));g.regions.push(region);g.paths=paths;
  for(const r of g.regions)r.rings=r.rings.map(ring=>ring.map(ref=>Math.sign(ref)*mapping[Math.abs(ref)]));

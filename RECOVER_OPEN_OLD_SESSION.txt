@@ -1,0 +1,14 @@
+If Art Butler 0.1.10.1 is STILL OPEN with unsaved Parts Studio work in desktop Chrome or Edge, do not refresh it. This local recovery command exports its current editable state in the new .abparts format. It does NOT upload any data or alter the artwork.
+
+1. Leave the old tab open in Parts Studio.
+2. Open Developer Tools (F12 or Ctrl+Shift+J), choose Console.
+3. Copy the full code block below (from (()=>{ through })()). Paste into the console and run it. Chrome may ask you to allow pasting; only do so if you understand this code is reading the local Art Butler workspace and making a local download. The console can use the main page or parts iframe.
+4. Confirm that Recovered-Art-Butler.abparts downloaded before refreshing. Keep the old tab open until you open that file successfully in the new version in a separate tab.
+5. On iPad without a connected developer console, the older release has no editable save button. Export all finished PNGs before refreshing instead.
+
+(()=>{
+const f=document.querySelector('#partsFrame'), w=f?.contentWindow||window;
+w.eval(`(()=>{if(!active||!layers.length)throw Error("No open Parts Studio artwork");active.nodes=nodes;const blobs=layers.map(l=>l.file);if(referenceFile)blobs.push(referenceFile);const meta={format:"art-butler-parts",version:1,w:W,h:H,active:active.id,view:[z,ox,oy,angle],layers:layers.map(l=>({id:l.id,name:l.name,include:l.include,settings:l.settings,nodes:l.nodes,trace:l.trace||null})),reference:!!referenceFile,blobs:blobs.map(b=>({size:b.size,type:b.type||"image/png"}))};const h=new TextEncoder().encode(JSON.stringify(meta)),n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length,true);const blob=new Blob(["ARTBUTLERPARTS1\\n",n,h,...blobs],{type:"application/octet-stream"});download(new File([blob],"Recovered-Art-Butler.abparts",{type:blob.type}));})()`);
+})()
+
+The existing project is not modified. Undo history is not included. If the page was already closed/reloaded, the in-memory edits cannot be recovered by this command.

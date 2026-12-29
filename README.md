@@ -1,3 +1,22 @@
+# Art Butler 0.1.11 — Connected vector pen & editable Parts projects
+
+## Parts Studio
+- **Divider pen** replaces the freehand divider gesture. Tap an empty space or existing anchor to start. Tap a second point to create a straight segment, or press and drag to create symmetric Bézier handles. Each segment is committed on release and can be edited later.
+- Continue placing points. Connecting to an existing point or curve ends the current pen chain; tap Finish line (or toggle the tool off) to end a chain without closing it. The unfinished lines remain in the network. Tap the starting anchor to close a loop. There is no need to select a region first.
+- Crossings are automatically intersected with shared vertices, including a loop crossing multiple parts. A closed face inside the artwork becomes a highlighted part; an open line that does not enclose a face remains a visible vector without creating a part. Existing transparent holes/background aren't turned into artwork.
+- **Edit curves**: taps insert exact anchors, double taps remove editable anchors, drag anchors/handles. Drag one anchor onto an anchor on a different visible path to weld them into a shared point on release. Degree-two ordinary joins become editable interior anchors. Protected intersection junctions remain protected from the point eraser.
+- Coincident and tangent contacts are approximated numerically; exact and simple overlapping segments are deduplicated. Extremely close, complex tangencies or near-coincident curves may need manual correction/undo. Group boundaries touched by a new segment are dissolved into the vector network; Undo restores their pre-edit grouping. The merge brush and selection/extraction remain available.
+- **Save project** downloads a portable editable .abparts file containing all original image bytes, layer names, inclusion flags, vector graph (including open lines), manual cut paths, refinement settings/marks, reference image and current view. **Open project** restores that workspace. Undo/redo history is not saved. Save before refreshing, updating or closing; this is manual, not automatic backup. Original PNG exports still work as before.
+- The old 0.1.10.1 Parts Studio had no editable save. Do NOT refresh an unsaved old session until you export existing PNGs or recover the project. On desktop, see RECOVER_OPEN_OLD_SESSION.txt for a local recovery command while the old tab remains open. The old session cannot be recovered if already reloaded/closed. Test the recovered file in the updated app before closing the original.
+
+## Update
+Extract the ZIP into the existing GitHub repository, keeping .git. Commit/push, refresh after Pages deploys. The version should read 0.1.11. Save editable projects to Files before each future update. Color Studio behavior is unchanged; its existing .bcs save/open is separate.
+
+## Tests
+Synthetic Canvas geometry tests cover open curves, interior closed loops, straight and cubic loops across multiple regions, coincidence deduplication, endpoint welding, prior point tools, merges, masks and edge effects. Binary project codec round-trip checked. Physical iPad Safari/Pencil, large real artwork and actual file-picker/download integration are not verified. Automatic tracing itself is unchanged.
+
+---
+
 # Art Butler 0.1.10.1 — Direct divider and merge gestures
 
 - **Edit curves:** tap a visible boundary to insert an exact Bézier anchor, drag anchors/handles, double-tap an anchor to delete it. Shared junctions and minimum point counts are protected.
