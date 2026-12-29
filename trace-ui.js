@@ -17,7 +17,7 @@ function traceShapes(){
 }
 function traceVisible(p){return !p.left||!p.right||traceGroup(p.left)!==traceGroup(p.right)}
 function drawTrace(c){
- const g=active?.trace;if(!g||!$('showTrace').checked||mode==='path')return;
+ const g=active?.trace;if(!g||!$('showTrace').checked)return;
  const opacity=+$('traceOpacity').value/100,mergePreview=mode==='traceMerge'&&drag?.kind==='traceMerge'?drag.groups:null;
  for(const [id,p] of traceShapes()){c.fillStyle='hsla('+(((mergePreview?.has(id)?mergePreview.values().next().value:id)*137.508)%360)+',78%,62%,'+((traceSelected.has(id)||mergePreview?.has(id))?Math.min(.8,opacity+.24):opacity)+')';c.fill(p,'nonzero');}
  c.lineWidth=1.5/z;c.strokeStyle='#f8a8d5';
@@ -39,29 +39,31 @@ function drawTrace(c){
 function traceControls(){
  const g=active?.trace,busy=loading||exporting,p=g?.paths[tracePath],n=p?.nodes[traceNode];
  $('autoTrace').disabled=!active||busy;
- for(const id of ['traceEdit','traceSelect','traceAdd','traceErase','traceMerge','showTrace','traceOpacity','clearTraceSelection'])$(id).disabled=!g||busy;
+ for(const id of ['traceEdit','traceSelect','traceErase','traceMerge','showTrace','traceOpacity','clearTraceSelection'])$(id).disabled=!g||busy;
+ $('traceAdd').disabled=!active||busy;
  $('traceExtract').disabled=busy||!traceSelected.size;
  $('traceExtractAll').disabled=busy||!g?.regions.length;
  $('traceUnmerge').disabled=busy||!g?.regions.some(r=>r.group!=null&&traceSelected.has(r.group));
  $('traceEraserSizeLabel').hidden=mode!=='traceErase';
- $('traceToolHint').textContent=({traceAdd:penAnchor?'Tap the next anchor, or drag to create handles. Finish line to start another.':'Tap a starting point. Tap or drag to add the next anchor.',traceErase:'Scrub over points to erase them. Shared junctions stay protected.',traceMerge:'Scrub across the parts to join. Lift to merge.',traceEdit:'Tap a curve to add a point, drag points or handles, double-tap a point to delete.',traceSelect:'Tap parts for extraction or unmerge.'})[mode]||'';
+ $('traceToolHint').textContent=({traceAdd:penAnchor?'Tap the next anchor, or drag to create handles. Finish line to start another.':'Tap a starting point. Tap or drag to add anchors; close the loop to create a part.',traceErase:'Scrub over points to erase them. Shared junctions stay protected.',traceMerge:'Scrub across the parts to join. Lift to merge.',traceEdit:'Tap a curve to add a point, drag points or handles, double-tap a point to delete.',traceSelect:'Tap parts for extraction or unmerge.'})[mode]||'';
  $('traceToolHint').hidden=!$('traceToolHint').textContent;
  $('traceCorner').disabled=busy||!n;$('traceSmooth').disabled=busy||!n;
  $('traceEditTools').hidden=mode!=='traceEdit';if($('finishPen')){$('finishPen').hidden=mode!=='traceAdd';$('finishPen').disabled=!penAnchor||busy;}
- $('traceCount').textContent=g?traceShapes().size+' suggested parts · '+traceSelected.size+' selected':'No suggested parts yet';
+ $('traceCount').textContent=g?traceShapes().size+' enclosed parts · '+traceSelected.size+' selected':'No enclosed parts yet';
 }
-function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01120');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
+function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01130');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
 async function tracePixels(file,w,h){const im=await bitmap(file),c=newCanvas(w,h);try{const k=c.getContext('2d',{willReadFrequently:true});k.drawImage(im,0,0,w,h);return k.getImageData(0,0,w,h).data}finally{im.close();c.width=c.height=1}}
 async function generateTrace(){
  if(!active||loading||exporting)return;
- if(active.trace&&!confirm('Replace the current trace and its edits?'))return;
+ if(active.trace&&!active.trace.manual&&!confirm('Replace the current automatic trace and its edits?'))return;
  const l=active,source=$('traceSource').value,ref=source==='art'?null:referenceFile;
  if(source==='ref'&&!ref){say('Import an aligned lineart reference first.');return}
  const ratio=Math.min(1,1600/Math.max(W,H)),w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio));
  loading=true;controls();say('Finding likely part boundaries…');
  try{const rgba=await tracePixels(l.file,w,h),r=ref?await tracePixels(ref,w,h):null;
- const g=await traceWorker(rgba,r,w,h,{threshold:+$('traceThreshold').value,gap:+$('traceGap').value,minPct:+$('traceMin').value,tolerance:+$('traceTolerance').value,background:$('traceBackground').value,W,H});
+ let g=await traceWorker(rgba,r,w,h,{threshold:+$('traceThreshold').value,gap:+$('traceGap').value,minPct:+$('traceMin').value,tolerance:+$('traceTolerance').value,background:$('traceBackground').value,W,H});
  if(active!==l)return;if(!g.regions.length){say('No foreground found. Try Keep background.');return}
+ if(l.trace?.manual&&l.trace.paths.length){const previous=clone(l.trace);g=netAdd(g,previous.paths.flatMap(netPathCurves),traceContext(),null,previous)}
  snap();l.trace=g;traceReset();$('showTrace').checked=true;setMode('traceAdd');say(g.regions.length+' candidate regions · draw a divider or merge parts.');
  }catch(err){say('Trace failed: '+err.message)}finally{loading=false;controls();draw()}
 }
@@ -98,6 +100,7 @@ function tracePointerDown(e,p,q){
  if(mode==='traceSelect'){const found=tracePartAt(q);if(!$('traceMulti').checked)traceSelected.clear();if(found!=null){if(traceSelected.has(found))traceSelected.delete(found);else traceSelected.add(found)}controls();draw();return}
  if(mode==='traceMerge'){drag={id:e.pointerId,kind:'traceMerge',last:p,groups:new Set()};traceMergeSweep(p,p);draw();return}
  if(mode==='traceAdd'){
+ if(q.x<0||q.y<0||q.x>W||q.y>H)return;
  const node=traceNearestNode(p),hit=node?null:traceHit(p,-1,null,g,9),n=node?.node;
  const a=n?{x:n.x,y:n.y}:hit?traceSplit(g.paths[hit.k].nodes[hit.i],g.paths[hit.k].nodes[(hit.i+1)%g.paths[hit.k].nodes.length],hit.t).m:q;
  drag={id:e.pointerId,kind:'tracePen',start:p,anchor:a,handle:{x:0,y:0},contact:!!(node||hit)};draw();return}
@@ -150,9 +153,31 @@ async function traceExtract(all){
  try{im=await bitmap(l.file);c=newCanvas(W,H);k=c.getContext('2d');for(const [id,p] of targets){say('Extracting '+(count+1)+' / '+targets.length+'…');k.clearRect(0,0,W,H);k.save();k.clip(p,'nonzero');k.drawImage(im,0,0);k.restore();const b=await blobOf(c),part=await createLayer(b,l.name+' part '+id);layers.push(part);count++;l.include=false;renderList();await new Promise(r=>setTimeout(r,0))}say(count+' parts created · original canvas size and placement. Select a part for edge refinement.')}
  catch(err){say('Extraction stopped after '+count+' parts: '+err.message)}finally{im?.close();if(c)c.width=c.height=1;loading=false;renderList();draw()}
 }
+function startDivider(){
+ if(!active||loading||exporting)return;
+ if(mode==='traceAdd'){setMode('idle');return}
+ // Legacy manual path used symmetric handles and auto-closed at 3 anchors.
+ // Convert it exactly once on first pen activation, preserving old saved data until then.
+ if(nodes.length>=2){
+  try{
+   const closed=nodes.length>=3,cs=[];
+   for(let i=0;i<nodes.length-(closed?0:1);i++){
+    const a=nodes[i],b=nodes[(i+1)%nodes.length];
+    cs.push([{x:a.x,y:a.y},{x:a.x+(a.hx||0),y:a.y+(a.hy||0)},{x:b.x-(b.hx||0),y:b.y-(b.hy||0)},{x:b.x,y:b.y}]);
+   }
+   const prev=clone(active.trace||{manual:true,paths:[],regions:[]}),ctx=traceContext();
+   const g=prev.manual?netAdd(prev,cs,ctx):netAdd(prev,cs,ctx,null,netAdd({manual:true,paths:[],regions:[]},cs,ctx));
+   snap();active.trace=g;nodes=[];active.nodes=nodes;traceReset();say('Previous manual path restored in Divider Pen.');
+  }catch(e){say('Could not restore old path: '+e.message);return}
+ }else if(!active.trace){
+  active.trace={manual:true,paths:[],regions:[]};traceReset();
+ }
+ if(nodes.length===1){const a=nodes[0];snap();nodes=[];active.nodes=nodes;setMode('traceAdd');penAnchor={x:a.x,y:a.y,ox:a.hx||0,oy:a.hy||0};controls();draw();return}
+ setMode('traceAdd');
+}
 function initTrace(){
  $('autoTrace').onclick=generateTrace; $('finishPen').onclick=()=>{penAnchor=null;controls();draw();say('Line finished. Open lines are kept.')};
- for(const id of ['traceEdit','traceSelect','traceAdd','traceErase','traceMerge'])$(id).onclick=()=>toggleMode(id);
+ for(const id of ['traceEdit','traceSelect','traceErase','traceMerge'])$(id).onclick=()=>toggleMode(id);$('traceAdd').onclick=startDivider;
  $('showTrace').onchange=draw;$('traceOpacity').oninput=draw;
  for(const id of ['traceThreshold','traceGap','traceMin','traceTolerance'])$(id).oninput=()=>$(id+'Out').textContent=$(id).value;
  $('clearTraceSelection').onclick=()=>{traceSelected.clear();controls();draw()};

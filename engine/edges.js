@@ -21,9 +21,23 @@ function blur(a,w,h,r){
 const clamp=x=>Math.max(0,Math.min(1,x));
 function refine(src,w,h,s,mask){
  const n=w*h,out=new Uint8ClampedArray(src),alpha=new Float32Array(n);
+ const trim=Math.max(0,s.trim||0);
  const fw=Math.max(0,s.fringeWidth||0),fs=clamp(s.fringeStrength??1),defringe=fw>0&&fs>0;
- if(!s.smooth&&!s.stroke&&(!s.darkWidth||!s.strength)&&!defringe)return out;
+ if(!trim&&!s.smooth&&!s.stroke&&(!s.darkWidth||!s.strength)&&!defringe)return out;
  for(let i=0;i<n;i++)alpha[i]=src[i*4+3]/255;
+ // Erode the actual opacity silhouette, before smoothing or color extension.
+ // Distances to the canvas border are included for art clipped at the canvas.
+ // Alpha is now the surviving source, so later sampling cannot resurrect removed colors.
+ if(trim){
+  const bg=new Uint8Array(n);for(let i=0;i<n;i++)bg[i]=alpha[i]<.5?1:0;
+  const d=distance(bg,w,h).d;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+   const k=mask?mask[i]/255:1;if(!k)continue;
+   const v=Math.min(d[i],x+1,w-x,y+1,h-y);
+   const coverage=Math.min(alpha[i],clamp(v-trim));
+   alpha[i]+=(coverage-alpha[i])*k;
+  }
+ }
  const r=Math.max(0,Math.round(s.smooth)), sm=blur(alpha,w,h,r);
  const inside=new Uint8Array(n),outside=new Uint8Array(n),a=new Float32Array(n);
  for(let i=0;i<n;i++){

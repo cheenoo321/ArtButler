@@ -25,3 +25,19 @@ run(`(()=>{const p=g.paths.find(p=>p.open&&p.nodes.some(n=>Math.abs(n.x-40)<.1&&
 assert.equal(run('g.paths.filter(p=>p.open).length'),1);
 assert.ok(run('g.paths.find(p=>p.open).nodes.length>=3'));
 console.log('Pass: welded open endpoints become one editable connected vector');
+// An empty manual network does not require an automatic trace.
+s.g={manual:true,paths:[],regions:[]};
+line({x:10,y:10},{x:50,y:10});count(0);
+line({x:50,y:10},{x:50,y:40});count(0);
+line({x:50,y:40},{x:10,y:40});count(0);
+line({x:10,y:40},{x:10,y:10});count(1);
+assert.equal(coverage(25,25),1);assert.equal(coverage(2,2),0);
+line({x:10,y:25},{x:50,y:25});count(2);
+assert.equal(coverage(30,15),1);assert.equal(coverage(30,35),1);
+line({x:80,y:10},{x:100,y:10});line({x:100,y:10},{x:100,y:40});line({x:100,y:40},{x:80,y:40});line({x:80,y:40},{x:80,y:10});count(3);
+assert.equal(coverage(90,25),1);
+s.auto=graph(ids,w,h,.2);
+run('g=netAdd(auto,g.paths.flatMap(netPathCurves),ctx,null,g)');
+assert.equal(coverage(25,15),1);assert.equal(coverage(25,35),1);assert.equal(coverage(90,25),1);assert.equal(coverage(65,65),1);assert.equal(coverage(2,2),0);
+count(5);
+console.log('Pass: standalone open and closed paths, independent regions, splitting, and combining with auto trace');

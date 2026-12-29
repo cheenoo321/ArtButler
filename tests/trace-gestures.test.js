@@ -18,3 +18,12 @@ assert.notEqual(run('tracePartAt({x:60,y:15})'),run('tracePartAt({x:60,y:85})'))
 assert.equal(run('tracePartAt({x:2,y:15})'),null);
 assert.equal(run('penAnchor'),null,'contact finishes pen chain');
 console.log('Pass: scrub merge, tap-drag vector chain, open line persists, connected Bézier split, no preselection');
+sandbox.active={trace:null,nodes:[]};sandbox.nodes=[];sandbox.loading=false;sandbox.exporting=false;sandbox.mode='idle';sandbox.setMode=m=>{sandbox.mode=m;run('penAnchor=null')};
+run('traceReset();startDivider()');
+assert.equal(sandbox.mode,'traceAdd');assert.equal(run('active.trace.manual'),true);
+tap(20,20);tap(80,20);tap(80,75);assert.equal(run('traceShapes().size'),0);tap(20,75);tap(20,20);
+assert.equal(run('traceShapes().size'),1);assert.notEqual(run('tracePartAt({x:50,y:45})'),null);
+assert.equal(run('tracePartAt({x:5,y:5})'),null);
+sandbox.active={trace:null,nodes:[]};sandbox.nodes=[{x:20,y:20,hx:0,hy:0},{x:80,y:20,hx:0,hy:0},{x:80,y:75,hx:0,hy:0},{x:20,y:75,hx:0,hy:0}];sandbox.mode='idle';
+run('traceReset();startDivider()');assert.equal(run('traceShapes().size'),1);assert.equal(sandbox.nodes.length,0);assert.equal(run('active.nodes.length'),0);
+console.log('Pass: standalone pen activation, close-to-extract gesture and legacy path migration');

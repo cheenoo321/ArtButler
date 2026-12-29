@@ -32,8 +32,9 @@ function netIntersections(a,b){
 function netPathCurves(p){const ns=p.nodes;return Array.from({length:ns.length-(p.closed?0:1)},(_,i)=>netCubic(ns[i],ns[(i+1)%ns.length]))}
 function netNodes(curves){let nodes=[];for(let i=0;i<curves.length;i++){const [a,b,c,d]=curves[i];if(!i)nodes.push({...cutNode(a.x,a.y)});Object.assign(nodes.at(-1),{ox:b.x-a.x,oy:b.y-a.y});nodes.push({...cutNode(d.x,d.y),ix:c.x-d.x,iy:c.y-d.y})}return nodes}
 function netSample(g,ring){for(const ref of ring){const p=g.paths[Math.abs(ref)-1],cs=netPathCurves(p);if(ref<0){cs.reverse();for(const c of cs)c.reverse()}for(const c of cs){const m=netEval(c,.5),d=netDerivative(c,.5),l=Math.hypot(d.x,d.y);if(l>.01)return {x:m.x-d.y/l*.12,y:m.y+d.x/l*.12}}}return null}
-function netRebuild(g,old,ctx){
+function netRebuild(g,old,ctx,extra=null){
  const oldShapes=old.regions.map(r=>({id:r.id,group:r.group,shape:cutRegionPath(old,r)}));
+ if(extra){let id=Math.max(0,...old.regions.map(r=>r.id));for(const r of extra.regions)oldShapes.push({id:++id,shape:cutRegionPath(extra,r)})}
  const paths=g.paths,at=new Map(),start=r=>{const p=paths[Math.abs(r)-1];return r>0?p.start:p.end},end=r=>start(-r);
  function angle(ref){const p=paths[Math.abs(ref)-1],cs=netPathCurves(p),c=ref>0?cs[0]:cs.at(-1).slice().reverse();const a=c[0],b=netEval(c,.015);return Math.atan2(b.y-a.y,b.x-a.x)}
  for(let i=0;i<paths.length;i++){const p=paths[i];p.left=p.right=0;for(const r of [i+1,-i-1]){const k=start(r);if(!at.has(k))at.set(k,[]);at.get(k).push(r)}}
@@ -50,9 +51,9 @@ function netRebuild(g,old,ctx){
  const pos=rings.filter(r=>r.area>0).sort((a,b)=>a.area-b.area),neg=rings.filter(r=>r.area<0);
  for(const r of pos){r.holes=[];r.source=oldShapes.find(o=>ctx.isPointInPath(o.shape,r.sample.x,r.sample.y,'nonzero'))}
  for(const n of neg){const p=pos.find(r=>ctx.isPointInPath(r.shape,n.sample.x,n.sample.y,'nonzero'));if(p)p.holes.push(n.ring)}
- let id=Math.max(0,...old.regions.map(r=>r.id)),used=new Set();g.regions=[];
+ let id=Math.max(0,...oldShapes.map(r=>r.id)),used=new Set();g.regions=[];
  // Larger surviving face keeps the old id. All new faces get unique IDs.
- for(const f of pos.slice().reverse()){if(!f.source)continue;const n=used.has(f.source.id)?++id:f.source.id;used.add(n);const region={id:n,rings:[f.ring,...f.holes],area:f.area};if(f.source.group!=null)region.group=f.source.group;g.regions.push(region);for(const ref of region.rings.flat()){const p=paths[Math.abs(ref)-1];if(ref>0)p.right=n;else p.left=n}}
+ for(const f of pos.slice().reverse()){if(!f.source&&!old.manual)continue;const n=!f.source||used.has(f.source.id)?++id:f.source.id;used.add(n);const region={id:n,rings:[f.ring,...f.holes],area:f.area};if(f.source?.group!=null)region.group=f.source.group;g.regions.push(region);for(const ref of region.rings.flat()){const p=paths[Math.abs(ref)-1];if(ref>0)p.right=n;else p.left=n}}
  for(const p of paths)p.open=!p.left&&!p.right;
  return g;
 }
@@ -67,7 +68,7 @@ function netJoinDegree2(paths){
  for(const refs of at.values())if(refs.length!==2)for(const r of refs)if(!used.has(Math.abs(r)))walk(r);
  for(let i=0;i<paths.length;i++)if(!used.has(i+1))walk(i+1);return out
 }
-function netAdd(g,newCurves,ctx,weld=null){
+function netAdd(g,newCurves,ctx,weld=null,extra=null){
  // Hidden merge seams are removed only when performing a network edit (undo restores).
  const samples=newCurves.flatMap(c=>{const p=netFlatten(c);return p.flatMap((q,i)=>i?[traceLerp(p[i-1],q,.5),q]:[q])});if(weld)samples.push(weld);
  for(const id of new Set(g.regions.map(r=>r.group??r.id)))if(g.regions.some(r=>r.group===id)&&g.regions.filter(r=>r.group===id).some(r=>{const shape=cutRegionPath(g,r);return samples.some(p=>ctx.isPointInPath(shape,p.x,p.y,'nonzero'))}))g=dissolveTraceGroup(g,id);
@@ -92,5 +93,5 @@ function netAdd(g,newCurves,ctx,weld=null){
    if(cs.length){const m=marks.find(h=>Math.abs(h.pos-a)<1e-5),n=marks.find(h=>Math.abs(h.pos-b)<1e-5);if(m)cs[0][0]=m.point;if(n)cs.at(-1)[3]=n.point;emit(cs)}
   }
  }
- g.paths=netJoinDegree2(paths);return netRebuild(g,old,ctx);
+ g.paths=netJoinDegree2(paths);return netRebuild(g,old,ctx,extra);
 }

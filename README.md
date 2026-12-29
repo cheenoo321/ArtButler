@@ -1,3 +1,20 @@
+# Art Butler 0.1.13 — Edge trim & standalone Divider Pen
+
+- **Edge trim** is an inward silhouette trim, in original canvas pixels (0–40; 0 disables it). It removes the outer pixels before smoothing, defringe, inward darkening and adaptive stroke. Stroke samples the surviving pixels rather than the discarded rim. Start with 2–4 px and disable stroke while judging the trim, then add stroke as needed. High trim values can remove fine hair tips or other narrow shapes. On smaller previews, subpixel widths are approximated; original-size export uses full resolution.
+- Trim works on All edges or Painted edge areas, with the existing mark brush and eraser. It is non-destructive, adjustable with the usual debounced live preview, undoable, and saved per part. Copy settings and Reset edge effects also include trim.
+- **Show marks** is now a pink on/off button directly beside the marking controls. Turning it off hides only the pink overlay; the mask and effects remain active. Show original is separate and bypasses the effects for comparison.
+- **Divider Pen** works immediately after importing artwork, without Suggest part boundaries. Tap to start and place anchors; tap-drag for Bézier handles. Open paths persist, but only enclosed faces become extractable parts. Tap the start, an existing point, or connect/cross existing lines; shared intersections are generated. Finish line ends the current chain without deleting it. You can run Suggest part boundaries later to combine manual geometry with automatic suggestions; this can rebuild grouping, so use Undo if needed.
+- The separate legacy Cut path controls have been removed. Saved legacy cut paths are converted into the vector network when you first activate Divider Pen on that part. Existing art, marks, vectors and settings remain stored in the same .abparts format. Projects from older versions default to trim 0. Save a backup before upgrading; undo history is session-only.
+- Manual shapes select geometrically enclosed pixels, including opaque background if it is part of your source image. They do not synthesize hidden art. Extract selected parts or Extract all parts creates full-size transparent PNG layers at their original positions.
+- Color Studio is unchanged apart from the version/cache update. The vector-coloring integration is still planned.
+
+## Update and verification
+Save your .abparts project, replace files in your existing GitHub repository (keep .git), commit/push, then reopen once GitHub Pages has deployed. The top bar should say 0.1.13. Open your saved project.
+
+Node tests cover trim before stroke, local color extension, selected-only trimming, fractional widths, fully eroded thin pieces, open and closed standalone geometry, splits, combining with auto trace, legacy cut path conversion, project format and existing regressions. Actual iPad Safari/Apple Pencil behavior and your own artwork still need testing.
+
+---
+
 # Art Butler 0.1.12 — Clean edge colors & simpler tools
 
 - Removed the redundant View button. Toggle any active editing tool off to navigate; finger pan/pinch/rotate still works. The original manual Cut path is available under the collapsed Manual cutout (legacy) section.

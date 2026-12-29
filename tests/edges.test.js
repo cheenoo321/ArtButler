@@ -42,3 +42,17 @@ const partial=new Uint8ClampedArray(rim);partial[idx(8,3)+3]=190;
 r=refine(partial,w,h,{...settings,stroke:0});
 assert.equal(r[idx(8,3)],65);assert.equal(r[idx(8,3)+3],190,'keep antialias coverage while correcting color');
 console.log('Pass: defringe opaque and partial-alpha bright rim, local hues, strength, stroke source, reduced preview and selective mask');
+// Trim removes the contaminated pixels before the adaptive stroke samples.
+r=refine(rim,w,h,{...settings,trim:1,fringeWidth:0,stroke:0});
+assert.equal(r[idx(8,3)+3],0);assert.deepEqual([...r.slice(idx(8,4),idx(8,4)+4)],[65,25,22,255]);
+r=refine(rim,w,h,{...settings,trim:1,fringeWidth:0,stroke:1});
+assert.deepEqual([...r.slice(idx(8,3),idx(8,3)+4)],[65,25,22,128]);
+assert.deepEqual([...r.slice(idx(20,3),idx(20,3)+4)],[38,48,72,128]);
+assert.deepEqual([...r.slice(idx(8,9),idx(8,9)+4)],[160,62,58,255]);
+r=refine(rim,w,h,{...settings,trim:2,fringeWidth:0,stroke:0},mask);
+for(let y=0;y<h;y++)for(let x=15;x<w;x++)assert.deepEqual(r.slice(idx(x,y),idx(x,y)+4),rim.slice(idx(x,y),idx(x,y)+4));
+assert.equal(r[idx(8,3)+3],0);assert.equal(r[idx(8,4)+3],0);
+r=refine(rim,w,h,{...settings,trim:.5,fringeWidth:0,stroke:0});assert.equal(r[idx(8,3)+3],128);
+r=refine(isolated,w,h,{trim:1,smooth:0,darkWidth:0,strength:0,stroke:2});assert.equal(r[idx(15,10)+3],0);assert.equal(r[idx(14,10)+3],0);
+assert.deepEqual(refine(rim,w,h,{trim:0,smooth:0,darkWidth:0,strength:0,stroke:0}),rim);
+console.log('Pass: trim removes white rim before stroke, local color and selective mask, fractional preview and complete erosion');
