@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const node=(x,y,ix=0,iy=0,ox=0,oy=0)=>({x,y,ix,iy,ox,oy});
+const path={left:0,right:1,closed:false,start:1,end:2,nodes:[node(0,0,0,0,12,-4),node(30,12,-5,13,3,4),node(50,20),node(75,40),node(100,45)]};
+const g={paths:[path],regions:[{id:1}]};
+let snaps=0;
+const sandbox={active:{trace:g},g,Math,Map,Set,toView:p=>p,$:()=>({value:8}),snap:()=>snaps++,drag:{saved:false},console};
+vm.createContext(sandbox);vm.runInContext(fs.readFileSync('trace-ui.js','utf8'),sandbox);
+const errors=vm.runInContext(`(()=>{const a=g.paths[0].nodes[0],b=g.paths[0].nodes[1],before=Array.from({length:21},(_,i)=>traceSplit(a,b,i/20).m);insertTracePoint(g,{k:0,i:0,t:.4});const m=g.paths[0].nodes[1];return before.map((p,i)=>{let t=i/20,q=t<=.4?traceSplit(a,m,t/.4).m:traceSplit(m,b,(t-.4)/.6).m;return Math.hypot(p.x-q.x,p.y-q.y)})})()`,sandbox);
+assert.ok(errors.every(e=>e<1e-9),'point insertion preserves cubic');
+vm.runInContext('traceEraseSweep({x:0,y:0},{x:100,y:45});traceEraseSweep({x:40,y:0},{x:100,y:45})',sandbox);
+assert.equal(snaps,1,'one undo per stroke');assert.equal(path.nodes[0].x,0);assert.equal(path.nodes.at(-1).x,100);assert.ok(path.nodes.length>=2);
+console.log('Pass: exact point insertion, swept eraser, protected endpoints and one history snapshot per scrub');

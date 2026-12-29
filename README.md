@@ -1,3 +1,23 @@
+# Art Butler 0.1.10 — Point tools and new dividing curves
+
+## What's new
+- **Point pencil:** in Parts Studio, choose Edit curves, then Point pencil. Tap along any visible boundary repeatedly; inserted Bézier nodes preserve the original curve exactly. No need to select a path first or toggle the tool again.
+- **Point eraser:** choose Point eraser, then scrub along any visible boundary. Its screen-space radius is adjustable. It removes the nodes, not any artwork pixels; shared junctions and the minimum number of nodes are protected. One stroke is one undo action. Removing nodes may change the curve geometry.
+- **Move points:** return to ordinary anchor and handle editing when needed.
+- **New dividing curve:** first select exactly one unmerged candidate in Select parts. Tap New dividing curve, then tap its outer boundary, optionally tap intermediate points inside, and tap the same outer boundary to finish. The new line initially uses straight Bézier segments; edit its anchors/handles and Smooth point to round it. The shared boundary graph is updated on both sides; selection and extraction now treat the two resulting regions separately. Existing curves are preserved (split at the attachment points). Remove last point or Cancel divider before finishing. Undo reverses the completed split.
+- Supports simple non-self-crossing cuts inside one unmerged region, with both endpoints on the same outer ring. It can preserve holes on either side but cannot cut through a hole or cross several regions in one action. For merged parts, unmerge first.
+- **Crisper workspace:** active source art and imported reference display directly from original-resolution image bitmaps instead of the previous 1000px thumbnails. Only the active original and reference are retained at full size. The workspace uses display pixel density up to 3x with an 8MP backing-canvas limit. Other layers in ghosted composite view still use thumbnails for memory.
+- Edge preview quality: High (default, up to 2000px long side), Fast (1000px), or Original size (slower and more memory-intensive). The Show original toggle always shows the full-resolution source. The final exported PNGs have always retained original size and placement.
+- Automatic tracing still analyzes up to 1600px long side; the higher-resolution display improves visibility, not the accuracy of automatic segmentation. Color Studio remains unchanged.
+
+## Update
+Extract the ZIP into your existing Art Butler GitHub Pages repository, replacing app files and preserving .git. Include the new trace-cut.js file. Commit, push and reopen the app after Pages deploys. The top bar should say 0.1.10.
+
+## Testing
+All JavaScript parsed successfully. Automated tests cover exact cubic point insertion, eraser sweeps and protected endpoints, one undo snapshot per stroke, split topology and shared-edge updates, preservation of holes and coverage, mask extraction and previous edge effects. No physical iPad or live browser test; local Chromium executable is unavailable. Full-resolution previews may use considerable memory on older devices. The Parts workspace is still session-only.
+
+---
+
 # Art Butler 0.1.9 — Smart Parts
 
 The new tracing mode proposes **likely part boundaries**, not every line in the drawing. It uses local dark-line ridges, gap closure, major connected regions and size-based detail suppression. It does not semantically understand anatomy, hair or objects. All tracing runs on-device.
