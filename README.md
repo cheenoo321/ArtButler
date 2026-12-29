@@ -1,3 +1,18 @@
+# Art Butler 0.1.12 — Clean edge colors & simpler tools
+
+- Removed the redundant View button. Toggle any active editing tool off to navigate; finger pan/pinch/rotate still works. The original manual Cut path is available under the collapsed Manual cutout (legacy) section.
+- Mark brush and Mark eraser replace Mark area and Unmark, with the same pink exclusive toggles, reversible marks and live preview after a stroke. Clear all marks removes only the effect mask.
+- **Defringe width** (original image pixels) sets the inner band to treat; **Defringe strength** blends the correction. Width 0 disables it. The engine finds nearby solid pixels within the part and samples along a short inward ray, favoring the darker local pencil color over a bright fringe. Existing darker colors and alpha coverage are preserved. The adaptive stroke uses these corrected colors before extending them. The original image remains unchanged.
+- Start with width 3–6px, strength 100%, and disable adaptive stroke while checking the result. Increase width only if the pale pixels remain. Use Painted edge areas to protect intentional highlights. Show original and a dark background help compare. Original size preview and PNG exports use full resolution; smaller previews approximate widths.
+- Small/narrow parts without a nearby reliable interior sample may retain some fringe. Intentional bright rim lighting may also be softened; reduce strength, width, or mark a smaller area. The tool cannot distinguish artistic highlights perfectly. No flat black outline is imposed.
+- Existing .abparts files are compatible: older projects load Defringe width 0 and strength 100% as defaults and retain artwork, vectors, marks and previous settings. Save the current project before updating, and keep that backup. New refinement settings save with the project. Color Studio unchanged.
+- Update by replacing app files in the same GitHub repository (keep .git), commit/push and refresh after deployment. Top bar should read 0.1.12.
+
+## Validation
+Synthetic edge tests include fully opaque and partially transparent bright rims, independently colored contours, adaptive stroke, strength, masks, preservation of dark lines/interior, reduced preview and no-op. Existing vector and project tests retained. Real iPad/Safari visuals and performance remain to be verified.
+
+---
+
 # Art Butler 0.1.11 — Connected vector pen & editable Parts projects
 
 ## Parts Studio
