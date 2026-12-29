@@ -51,7 +51,7 @@ function traceControls(){
  $('traceEditTools').hidden=mode!=='traceEdit';if($('finishPen')){$('finishPen').hidden=mode!=='traceAdd';$('finishPen').disabled=!penAnchor||busy;}
  $('traceCount').textContent=g?traceShapes().size+' enclosed parts · '+traceSelected.size+' selected':'No enclosed parts yet';
 }
-function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01130');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
+function traceWorker(rgba,ref,w,h,s){return new Promise((resolve,reject)=>{const job=new Worker('engine/trace.js?v=01131');job.onmessage=e=>{job.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.g)};job.onerror=e=>{job.terminate();reject(Error(e.message||'Trace worker failed'))};const transfers=[rgba.buffer];if(ref)transfers.push(ref.buffer);job.postMessage({rgba:rgba.buffer,ref:ref?.buffer,w,h,s},transfers)})}
 async function tracePixels(file,w,h){const im=await bitmap(file),c=newCanvas(w,h);try{const k=c.getContext('2d',{willReadFrequently:true});k.drawImage(im,0,0,w,h);return k.getImageData(0,0,w,h).data}finally{im.close();c.width=c.height=1}}
 async function generateTrace(){
  if(!active||loading||exporting)return;

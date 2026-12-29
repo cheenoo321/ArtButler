@@ -56,3 +56,42 @@ r=refine(rim,w,h,{...settings,trim:.5,fringeWidth:0,stroke:0});assert.equal(r[id
 r=refine(isolated,w,h,{trim:1,smooth:0,darkWidth:0,strength:0,stroke:2});assert.equal(r[idx(15,10)+3],0);assert.equal(r[idx(14,10)+3],0);
 assert.deepEqual(refine(rim,w,h,{trim:0,smooth:0,darkWidth:0,strength:0,stroke:0}),rim);
 console.log('Pass: trim removes white rim before stroke, local color and selective mask, fractional preview and complete erosion');
+// A continuous backing stroke must overlap the smoothed, semi-transparent
+// foreground edge. The old max-coverage algorithm left this edge translucent
+// between an opaque interior and an opaque outer stroke.
+const soft=new Uint8ClampedArray(n*4);
+for(let y=3;y<=16;y++)for(let x=3;x<=26;x++){
+ const d=Math.min(x-3,26-x,y-3,16-y);
+ soft.set([80,30,24,d===0?90:d===1?160:255],idx(x,y));
+}
+const opts={smooth:0,stroke:4,darkWidth:0,strength:0};
+r=refine(soft,w,h,opts);
+assert.equal(r[idx(8,4)+3],255,'inside semi-transparent edge is backed by opaque stroke');
+assert.equal(r[idx(8,3)+3],255,'outside semi-transparent edge is also backed');
+assert.deepEqual([...r.slice(idx(8,4),idx(8,4)+4)],[80,30,24,255]);
+assert.equal(r[idx(8,0)+3],128,'only outer boundary is antialiased');
+assert.deepEqual(refine(soft,w,h,{...opts,stroke:0}),soft);
+r=refine(soft,w,h,{...opts,stroke:1});
+assert.equal(r[idx(8,3)+3],173,'source-over: 90 + 128*(1-90/255)');
+const colored=new Uint8ClampedArray(soft);colored.set([150,90,70,160],idx(8,4));
+r=refine(colored,w,h,opts);
+assert.deepEqual([...r.slice(idx(8,4),idx(8,4)+4)],[124,68,53,255],'foreground detail is composited over solid local color');
+mask=new Uint8Array(n);mask[4*w+8]=128;
+r=refine(soft,w,h,opts,mask);
+assert.equal(r[idx(8,4)+3],208,'partial mask respects opacity');
+assert.equal(r[idx(9,4)+3],160,'unmarked pixels unchanged');
+const interior=new Uint8ClampedArray(soft);interior[idx(15,10)+3]=180;
+r=refine(interior,w,h,{...opts,stroke:1});
+assert.equal(r[idx(15,10)+3],180,'distant interior transparency stays unchanged');
+// A rotated/curved edge with aggressive smoothing, as in the user's example.
+const ww=128,hh=96,round=new Uint8ClampedArray(ww*hh*4);
+for(let y=0;y<hh;y++)for(let x=0;x<ww;x++){
+ const dx=x-64,dy=y-48,xx=.94*dx+.342*dy,yy=-.342*dx+.94*dy;
+ if(xx*xx/48**2+yy*yy/27**2<=1)round.set([105,45,38,255],(y*ww+x)*4);
+}
+const combo={trim:3,smooth:6,fringeWidth:8,fringeStrength:.45,darkWidth:29,strength:.6,stroke:4};
+const front=refine(round,ww,hh,{...combo,stroke:0}),combined=refine(round,ww,hh,combo);
+let semi=0;
+for(let i=0;i<ww*hh;i++)if(front[i*4+3]>=128&&front[i*4+3]<255){semi++;assert.equal(combined[i*4+3],255,'smoothed interior edge must not leak background');}
+assert(semi>20,'test contains a substantial soft contour');
+console.log('Pass: opaque inward backing, source-over antialias, local color, selective mask, interior preservation and rotated smoothed contour');

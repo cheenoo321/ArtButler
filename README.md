@@ -1,3 +1,11 @@
+# Art Butler 0.1.13.1 — Seam-free adaptive stroke
+
+Adaptive stroke now behaves as a color-matched backing layer behind the refined artwork. It extends inward across the partially transparent edge as well as outward by the requested width. The engine uses source-over alpha compositing, rather than replacing only exterior pixels, to prevent a translucent seam between art and stroke. It uses nearby surviving solid pixels for the backing color when needed, retains local hue and darkening, and does not change the fully opaque foreground. Only the outermost stroke edge is antialiased. The marked-area mask, original-size export, preview and saved project format are unchanged. The overlap width is automatic; there is no new control.
+
+Regression tests reproduce the old transparency leak on soft edges, verify both sides of the boundary are backed, check compositing and mask behavior, and test combined trim, smoothing, defringe, darkening and stroke on a rotated synthetic shape. Actual iPad behavior still needs verification. Start with trim and defringe set to zero and test the stroke alone. Existing projects remain compatible; save a backup before upgrading.
+
+---
+
 # Art Butler 0.1.13 — Edge trim & standalone Divider Pen
 
 - **Edge trim** is an inward silhouette trim, in original canvas pixels (0–40; 0 disables it). It removes the outer pixels before smoothing, defringe, inward darkening and adaptive stroke. Stroke samples the surviving pixels rather than the discarded rim. Start with 2–4 px and disable stroke while judging the trim, then add stroke as needed. High trim values can remove fine hair tips or other narrow shapes. On smaller previews, subpixel widths are approximated; original-size export uses full resolution.

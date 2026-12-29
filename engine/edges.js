@@ -50,6 +50,15 @@ function refine(src,w,h,s,mask){
  // If a smoothed edge exposes previously transparent pixels, take color from the original opaque art.
  const orig=new Uint8Array(n);for(let i=0;i<n;i++)orig[i]=alpha[i]>=.5?1:0;
  const source=distance(orig,w,h,true).ix;
+ // The underlay must sample solid surviving artwork, not low-opacity pencil
+ // specks or pixels removed by trim. Limit the search to the local contour.
+ const stroke=Math.max(0,s.stroke||0),overlap=Math.max(2,r+1,stroke);
+ let solid=null;
+ if(stroke){
+  const reliable=new Uint8Array(n);let needsSolid=false;
+  for(let i=0;i<n;i++){reliable[i]=alpha[i]>=.94&&inside[i]?1:0;if(inside[i]&&alpha[i]<.94)needsSolid=true}
+  if(needsSolid)solid=distance(reliable,w,h,true).ix;
+ }
  // Find nearby solid pixels beyond the treated edge band. Never use pixels from
  // outside the part; cap sampling distance to avoid borrowing across narrow gaps.
  let core=null;
@@ -87,17 +96,38 @@ function refine(src,w,h,s,mask){
   return light+2<luma(ref)||alpha[i]<.5?{ref:best,weight}:null;
  }
  function dark(i){let t=s.darkWidth?clamp(1-(Math.max(0,inn[i]-.5))/s.darkWidth):0;return 1-(s.strength||0)*t*t*(3-2*t)*(mask?mask[i]/255:1)}
+ // Prepare the refined foreground, then composite a continuous, adaptive
+ // colored band BEHIND it. The band extends inward over the soft edge and
+ // outward by the requested width. Only the outer boundary is antialiased.
+ // Source-over opacity (a + b*(1-a)) seals the seam; max(a,b) or skipping
+ // inside pixels would allow the checkerboard to show through.
  for(let i=0;i<n;i++){
   const k=mask?mask[i]/255:1,j=i*4;
   if(!k)continue;
-  let coverage=a[i],from=i,factor=dark(i),weight=k;
-  if(s.stroke&&outer.ix[i]>=0&&!inside[i]){
-   const ext=clamp(s.stroke+.5-outer.d[i])*k;
-   if(ext>coverage){coverage=ext;from=outer.ix[i];factor=dark(from);weight=k}
+  const fg=a[i];
+  let bg=0,from=i;
+  if(stroke&&fg<1){
+   if(inside[i]){
+    // Leave intentional interior transparency outside the overlap untouched.
+    bg=clamp(overlap+.5-inn[i])*k;
+   }else if(outer.ix[i]>=0){
+    bg=clamp(stroke+.5-outer.d[i])*k;
+    from=outer.ix[i];
+   }
   }
+  const under=bg*(1-fg),coverage=fg+under;
   if(coverage>0){
-   const ref=sample(from),f=fringe(from,ref);
-   for(let c=0;c<3;c++){const base=src[ref*4+c];out[j+c]=(f?base+(src[f.ref*4+c]-base)*f.weight*weight:base)*factor}
+   const ref=fg?sample(i):i,f=fg?fringe(i,ref):null,factor=fg?dark(i):1;
+   let back=0,bf=null,bfactor=1;
+   if(under>0){
+    back=sample(from);
+    if(solid&&alpha[back]<.94&&solid[from]>=0){const q=solid[from];if(Math.hypot(q%w-from%w,Math.floor(q/w)-Math.floor(from/w))<=overlap+r+3)back=q;}
+    bf=fringe(from,back);bfactor=dark(from);
+   }
+   for(let c=0;c<3;c++){
+    const base=src[ref*4+c],front=(f?base+(src[f.ref*4+c]-base)*f.weight*k:base)*factor;
+    if(under>0){const b=src[back*4+c],behind=(bf?b+(src[bf.ref*4+c]-b)*bf.weight*k:b)*bfactor;out[j+c]=(front*fg+behind*under)/coverage;}else out[j+c]=front;
+   }
   }
   out[j+3]=coverage*255;
  }

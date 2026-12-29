@@ -41,7 +41,7 @@ $('refFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('rename').onclick=()=>{if(!active)return;const n=prompt('Part name',active.name);if(n?.trim()){active.name=n.trim();renderList()}};
 function effectSettings(s,ratio){return {trim:(s.trim||0)*ratio,smooth:s.smooth*ratio,fringeWidth:(s.fringeWidth||0)*ratio,fringeStrength:(s.fringeStrength??100)/100,darkWidth:s.darkWidth*ratio,strength:s.strength/100,stroke:s.stroke*ratio}}
 function hasEffect(s){return (s.scope==='all'||s.marks.length)&&(s.trim||s.smooth||s.fringeWidth&&s.fringeStrength||s.darkWidth&&s.strength||s.stroke)}
-function workerRefine(rgba,w,h,s,mask){return new Promise((resolve,reject)=>{const worker=new Worker('engine/edges.js?v=01130');worker.onmessage=e=>{worker.terminate();e.data.error?reject(Error(e.data.error)):resolve(new Uint8ClampedArray(e.data.rgba))};worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Edge worker error'))};const transfer=[rgba.buffer];if(mask)transfer.push(mask.buffer);worker.postMessage({rgba:rgba.buffer,w,h,s,mask:mask?.buffer},transfer)})}
+function workerRefine(rgba,w,h,s,mask){return new Promise((resolve,reject)=>{const worker=new Worker('engine/edges.js?v=01131');worker.onmessage=e=>{worker.terminate();e.data.error?reject(Error(e.data.error)):resolve(new Uint8ClampedArray(e.data.rgba))};worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Edge worker error'))};const transfer=[rgba.buffer];if(mask)transfer.push(mask.buffer);worker.postMessage({rgba:rgba.buffer,w,h,s,mask:mask?.buffer},transfer)})}
 async function resultCanvas(source,s,ratio){
  const w=source.width,h=source.height,out=newCanvas(w,h),c=out.getContext('2d',{willReadFrequently:true});c.drawImage(source,0,0);
  if(!hasEffect(s))return out;
